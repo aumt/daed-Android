@@ -130,6 +130,24 @@ dae_pids() {
     done
 }
 
+# Does the running daemon hold TCX links? dae >= 2.1 attaches TCX bpf_link
+# objects instead of classic tc filters when an interface has no classic
+# filter yet, and tc filter show never lists a TCX link. An empty tc dump on
+# such an uplink therefore says nothing about whether the hook exists.
+#
+# Read the pid from one ps pass instead of dae_pids(): the per-pid cat loop
+# takes tens of seconds on a busy Android /proc, and this runs inside the
+# hook poll. The answer is cached by wait_hooks -- the daemon's attachment
+# mode cannot change while the poll runs.
+daemon_has_bpf_links() {
+    for _bl_p in $(ps -A -o pid=,comm= 2>/dev/null | awk '$2 == "daed" { print $1 }'); do
+        if ls -l "/proc/$_bl_p/fd" 2>/dev/null | grep -q "anon_inode:bpf_link"; then
+            return 0
+        fi
+    done
+    return 1
+}
+
 # Interfaces carrying a default route right now: the ones traffic can leave by.
 # operstate is not usable for this -- Android's rmnet interfaces report
 # "unknown" while carrying the default route -- so the routing table is what
@@ -184,6 +202,18 @@ dae_hooks() {
     [ -n "$HOOK_ERR" ] && return 2
     [ "$HOOK_RC" -ne 0 ] && return 2
     [ "$HOOK_LINES" -gt 0 ] && [ "$HOOK_N" -eq 0 ] && return 2
+    # An empty dump is also what a TCX attachment looks like. dae >= 2.1
+    # prefers TCX (a bpf_link object) and falls back to classic filters only
+    # when the kernel rejects it, so on a 6.6+ kernel most uplinks show no tc
+    # filters at all while being fully hooked. Verified on the OnePlus 2026-12-10:
+    # tc printed nothing for rmnet_data1/2 while the daemon held nine
+    # anon_inode:bpf_link fds, and the check restarted a healthy daemon 30s
+    # after every start. Treat the empty read as untrusted, not as a missing
+    # hook; the watchdog's traffic probe remains the behavioural check.
+    if [ "$HOOK_LINES" -eq 0 ] && [ "${DAEMON_BPF_LINKS:-0}" -eq 1 ]; then
+        HOOK_ERR="daed holds TCX bpf_link(s); tc cannot see TCX hooks"
+        return 2
+    fi
     return 0
 }
 
@@ -270,9 +300,20 @@ wait_hooks() {
     UNREADABLE=""
     UNREAD_WHY=""
     _wh_i=0
+    # Cached for the whole poll: whether the daemon uses TCX (and so whether an
+    # empty tc dump is trustworthy) does not change while we wait.
+    DAEMON_BPF_LINKS=0
+    daemon_has_bpf_links && DAEMON_BPF_LINKS=1
     while :; do
         unhooked_uplinks
         [ -z "$HOOK_MISSING" ] && [ -z "$UNREADABLE" ] && return 0
+        # In TCX mode an empty dump is permanently untrusted: waiting cannot
+        # turn it into a readable answer, so do not burn the 30s deadline.
+        # A cleanly-read uplink with no hook still waits -- it may be a slow
+        # attach -- and still ends in a restart.
+        if [ "$DAEMON_BPF_LINKS" -eq 1 ] && [ -z "$HOOK_MISSING" ] && [ -n "$UNREADABLE" ]; then
+            return 3
+        fi
         if [ "$_wh_i" -ge "$HOOK_POLL_TICKS" ]; then
             [ -n "$UNREADABLE" ] && return 3
             return 1
