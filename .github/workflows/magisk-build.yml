@@ -78,7 +78,11 @@ jobs:
       - name: Install eBPF build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang-18 llvm-18
+          # Install the distro default toolchain instead of pinning clang-18:
+          # the runner moved to Ubuntu 26.04, whose archives no longer carry
+          # the versioned 18 packages. The unversioned names are what make's
+          # CLANG/STRIP defaults expect as well.
+          sudo apt-get install -y clang llvm
 
       - name: Determine version
         id: version
@@ -165,7 +169,7 @@ jobs:
       - name: Build eBPF objects (arm64)
         working-directory: wing/dae-core
         run: |
-          make ebpf GOARCH=arm64 CLANG=clang-18 STRIP=llvm-strip-18
+          make ebpf GOARCH=arm64 CLANG=clang STRIP=llvm-strip
 
       - name: Generate schema resolver
         working-directory: wing
