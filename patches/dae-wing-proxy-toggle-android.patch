@@ -74,7 +74,7 @@ index 7dce577..2ad7bfb 100644
  	var sys db.System
  	if err := db.DB(context.TODO()).Model(&db.System{}).FirstOrCreate(&sys).Error; err != nil {
 diff --git a/graphql/service/config/mutation_utils.go b/graphql/service/config/mutation_utils.go
-index 7a3c33f..552b3d6 100644
+index 17e7416..59f66a3 100644
 --- a/graphql/service/config/mutation_utils.go
 +++ b/graphql/service/config/mutation_utils.go
 @@ -9,6 +9,7 @@ import (

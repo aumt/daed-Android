@@ -1,16 +1,16 @@
 diff --git a/control/control_plane.go b/control/control_plane.go
-index 7ede204..b288d63 100644
+index d3bf60d..26ac334 100644
 --- a/control/control_plane.go
 +++ b/control/control_plane.go
-@@ -24,6 +24,7 @@ import (
- 	"github.com/bits-and-blooms/bloom/v3"
+@@ -23,6 +23,7 @@ import (
+ 	"time"
+ 
  	"github.com/cilium/ebpf"
- 	"github.com/cilium/ebpf/asm"
 +	"github.com/cilium/ebpf/btf"
- 	"github.com/cilium/ebpf/features"
  	"github.com/cilium/ebpf/rlimit"
  	"github.com/daeuniverse/dae/common"
-@@ -455,8 +456,19 @@ func newControlPlaneWithContextOptions(
+ 	"github.com/daeuniverse/dae/common/assets"
+@@ -484,8 +485,19 @@ func NewControlPlaneWithContextOptions(
  		log.Infof("The loading process takes about 120MB free memory, which will be released after loading. Insufficient memory will cause loading failure.")
  	}
  	// var bpf bpfObjects

@@ -1,17 +1,17 @@
-diff --git a/control/control_plane_core.go b/control/control_plane_core.go
-index ee1d102..5de638e 100644
---- a/control/control_plane_core.go
-+++ b/control/control_plane_core.go
-@@ -13,6 +13,8 @@ import (
- 	"net/netip"
+diff --git a/control/control_plane_core_bind.go b/control/control_plane_core_bind.go
+index 5787386..d5090c6 100644
+--- a/control/control_plane_core_bind.go
++++ b/control/control_plane_core_bind.go
+@@ -12,6 +12,8 @@ import (
  	"os"
+ 	"path"
  	"regexp"
 +	"strconv"
 +	"strings"
- 	"sync"
- 	"sync/atomic"
  
-@@ -351,12 +353,36 @@ func (c *controlPlaneCore) linkHdrLen(ifname string) (uint32, error) {
+ 	"github.com/cilium/ebpf"
+ 	ciliumLink "github.com/cilium/ebpf/link"
+@@ -70,12 +72,36 @@ func (c *controlPlaneCore) linkHdrLen(ifname string) (uint32, error) {
  	case "ether":
  		linkHdrLen = consts.LinkHdrLen_Ethernet
  	default:

@@ -1,10 +1,10 @@
 diff --git a/control/kern/tproxy.c b/control/kern/tproxy.c
-index 4525f17..319b44c 100644
+index 6dac4af..fe6d091 100644
 --- a/control/kern/tproxy.c
 +++ b/control/kern/tproxy.c
-@@ -3063,6 +3063,17 @@ static __noinline int do_tproxy_wan_egress(struct __sk_buff *skb, u32 link_h_len
+@@ -3891,6 +3891,19 @@ do_tproxy_wan_egress(struct __sk_buff *skb, __u32 link_h_len,
  	if (skb->ingress_ifindex != NOWHERE_IFINDEX)
- 		return TC_ACT_OK;
+ 		return DAE_TC_CONTINUE;
  
 +	// Bypass root-owned sockets (uid 0). dae's own control-plane dial-outs
 +	// (health-check SYNs, DNS upstream, node tunnel connections) all run as
@@ -13,10 +13,12 @@ index 4525f17..319b44c 100644
 +	// wan_outbound_is_alive() would be routed to "proxy", find the outbound
 +	// not alive yet, and be dropped — a self-deadlock that keeps the proxy
 +	// permanently dead. User apps run under normal uids (10000+) and are
-+	// unaffected.
++	// unaffected. Pass-through returns DAE_TC_CONTINUE, not TC_ACT_OK, so
++	// later programs see the packet under both classic cls_bpf and TCX
++	// multiprogram attachment.
 +	if (bpf_get_socket_uid(skb) == 0)
-+		return TC_ACT_OK;
++		return DAE_TC_CONTINUE;
 +
- 	// Use per-CPU scratch map to avoid stack overflow (512-byte limit).
  	__u32 scratch_key = 0;
- 	struct wan_egress_parsed *pkt =
+ 	struct parsed_packet *pkt = provided_pkt;
+ 

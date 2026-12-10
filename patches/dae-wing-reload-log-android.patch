@@ -1,5 +1,5 @@
 diff --git a/cmd/run.go b/cmd/run.go
-index 2ad7bfb..db998fd 100644
+index 2ad7bfb..0e36be2 100644
 --- a/cmd/run.go
 +++ b/cmd/run.go
 @@ -112,7 +112,11 @@ var (
@@ -36,62 +36,62 @@ index 2ad7bfb..db998fd 100644
  }
  
 diff --git a/dae/run.go b/dae/run.go
-index 7e20f2d..22d7047 100644
+index 1bd5585..fc90840 100644
 --- a/dae/run.go
 +++ b/dae/run.go
-@@ -124,6 +124,15 @@ loop:
- 				}()
- 				<-readyChan
- 				log.Warnln("[Reload] Finished")
-+				// The new control plane is serving and owns this logger object:
-+				// stop being verbose and obey the configured level. conf is the
-+				// config that actually took effect -- the old one again if the
-+				// reload was rolled back. An unparseable level is left alone;
-+				// logger.SetLogger already fell back to info in that case.
-+				if level, errParse := logrus.ParseLevel(conf.Global.LogLevel); errParse == nil {
-+					log.SetLevel(level)
-+					logrus.SetLevel(level)
-+				}
- 				/* dae-wing start */
- 				chCallback <- errReload
- 				/* dae-wing end */
-@@ -139,10 +148,37 @@ loop:
- 			newConf := newReloadMsg.Config
- 			/* dae-wing end */
- 			// New logger.
-+			//
-+			// The rebuild window is forced to at least info level: this logger
-+			// is handed to the new control plane below, and creating it from
-+			// the configured level first meant that log_level:"error" (or
-+			// "warn") hid every build-time line -- "Routing match set len",
-+			// the health-check outbound list, "Bind to WAN" -- which is exactly
-+			// the evidence needed when the datapath quietly stops proxying. The
-+			// level is tightened back to the configured one once the new plane
-+			// is serving (see the nil branch); it is the same logger object, so
-+			// the running plane obeys the user's level afterwards. A more
-+			// verbose current level (debug/trace) is kept, not lowered.
-+			buildLevel := newConf.Global.LogLevel
-+			buildParsed, errParse := logrus.ParseLevel(buildLevel)
-+			if errParse != nil {
-+				buildParsed = logrus.InfoLevel
-+			}
-+			if buildParsed < logrus.InfoLevel {
-+				buildParsed = logrus.InfoLevel
-+			}
-+			if cur := log.GetLevel(); cur > buildParsed {
-+				buildParsed = cur
-+			}
- 			oldLogOutput := log.Out
- 			log = logrus.New()
--			logger.SetLogger(log, newConf.Global.LogLevel, disableTimestamp, nil)
--			logger.SetLogger(logrus.StandardLogger(), newConf.Global.LogLevel, disableTimestamp, nil)
-+			logger.SetLogger(log, buildLevel, disableTimestamp, nil)
-+			logger.SetLogger(logrus.StandardLogger(), buildLevel, disableTimestamp, nil)
-+			// logger.SetLogger takes the configured level (and falls back to
-+			// info when it cannot parse it); raise both loggers to the rebuild
-+			// window's floor/ceiling computed above.
-+			log.SetLevel(buildParsed)
-+			logrus.SetLevel(buildParsed)
- 			log.SetOutput(oldLogOutput) // FIXME: THIS IS A HACK.
- 			logrus.SetOutput(oldLogOutput)
+@@ -121,10 +121,37 @@ loop:
+ 		newConf := newReloadMsg.Config
+ 
+ 		// New logger.
++		//
++		// The rebuild window is forced to at least info level: this logger
++		// is handed to the new control plane below, and creating it from
++		// the configured level first meant that log_level:"error" (or
++		// "warn") hid every build-time line -- "Routing match set len",
++		// the health-check outbound list, "Bind to WAN" -- which is exactly
++		// the evidence needed when the datapath quietly stops proxying. The
++		// level is tightened back to the configured one once the new plane
++		// is serving; it is the same logger object, so the running plane
++		// obeys the user's level afterwards. A more verbose current level
++		// (debug/trace) is kept, not lowered.
++		buildLevel := newConf.Global.LogLevel
++		buildParsed, errParse := logrus.ParseLevel(buildLevel)
++		if errParse != nil {
++			buildParsed = logrus.InfoLevel
++		}
++		if buildParsed < logrus.InfoLevel {
++			buildParsed = logrus.InfoLevel
++		}
++		if cur := log.GetLevel(); cur > buildParsed {
++			buildParsed = cur
++		}
+ 		oldLogOutput := log.Out
+ 		log = logrus.New()
+-		logger.SetLogger(log, newConf.Global.LogLevel, disableTimestamp, nil)
+-		logger.SetLogger(logrus.StandardLogger(), newConf.Global.LogLevel, disableTimestamp, nil)
++		logger.SetLogger(log, buildLevel, disableTimestamp, nil)
++		logger.SetLogger(logrus.StandardLogger(), buildLevel, disableTimestamp, nil)
++		// logger.SetLogger takes the configured level (and falls back to
++		// info when it cannot parse it); raise both loggers to the rebuild
++		// window's floor/ceiling computed above.
++		log.SetLevel(buildParsed)
++		logrus.SetLevel(buildParsed)
+ 		log.SetOutput(oldLogOutput) // FIXME: THIS IS A HACK.
+ 		logrus.SetOutput(oldLogOutput)
+ 
+@@ -169,6 +196,15 @@ loop:
+ 		conf = newConf
+ 		active.Store(gen.c)
+ 		log.Warnln("[Reload] Finished")
++		// The new control plane is serving and owns this logger object:
++		// stop being verbose and obey the configured level. conf is the
++		// config that actually took effect -- the old one again if the
++		// reload was rolled back. An unparseable level is left alone;
++		// logger.SetLogger already fell back to info in that case.
++		if level, errParse := logrus.ParseLevel(conf.Global.LogLevel); errParse == nil {
++			log.SetLevel(level)
++			logrus.SetLevel(level)
++		}
+ 		newReloadMsg.Callback <- errReload
+ 	}
  

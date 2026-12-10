@@ -1,7 +1,11 @@
 diff --git a/control/control_plane.go b/control/control_plane.go
+index 26ac334..4ab70d8 100644
 --- a/control/control_plane.go
 +++ b/control/control_plane.go
-@@ -461,4 +461,11 @@ func newControlPlaneWithContextOptions(
+@@ -499,6 +499,13 @@ func NewControlPlaneWithContextOptions(
+ 	ProgramOptions := ebpf.ProgramOptions{
+ 		KernelTypes: kernelSpec,
+ 	}
 +	// The verifier log buffer starts at cilium/ebpf's 64KiB minimum, which these
 +	// routing programs fill within their first few thousand instructions. On
 +	// kernels that turn the resulting ENOSPC into EFAULT once the log is full,
@@ -12,4 +16,3 @@ diff --git a/control/control_plane.go b/control/control_plane.go
  	if log.Level == logrus.PanicLevel {
  		ProgramOptions.LogLevel = ebpf.LogLevelBranch | ebpf.LogLevelStats
  		// ProgramOptions.LogLevel = ebpf.LogLevelInstruction | ebpf.LogLevelStats
- 	}
