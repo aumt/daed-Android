@@ -323,9 +323,45 @@ wait_hooks() {
     done
 }
 
+# Build the CA bundle Go's x509 reads through SSL_CERT_FILE. A static Go
+# binary looks for /etc/ssl/certs/ca-certificates.crt and friends, none of
+# which exist on Android: the system roots live under
+# /system/etc/security/cacerts and, since Android 14, the conscrypt APEX.
+# Without the bundle every real TLS certificate fails verification with
+# "signed by unknown authority" (only insecure=1 nodes would connect).
+# Rebuilt on every spawn so a system OTA that refreshes the CA store is
+# picked up without manual cleanup.
+prepare_ca_bundle() {
+    _cb_out="$DIR/ca-bundle.pem"
+    _cb_tmp="$DIR/.ca-bundle.pem.tmp.$$"
+    : >"$_cb_tmp" 2>/dev/null || return 1
+    for _cb_dir in /system/etc/security/cacerts /apex/com.android.conscrypt/cacerts; do
+        [ -d "$_cb_dir" ] || continue
+        for _cb_f in "$_cb_dir"/*.0; do
+            [ -f "$_cb_f" ] || continue
+            cat "$_cb_f" >>"$_cb_tmp" 2>/dev/null || true
+        done
+    done
+    if [ ! -s "$_cb_tmp" ]; then
+        rm -f "$_cb_tmp" 2>/dev/null
+        return 1
+    fi
+    chmod 644 "$_cb_tmp" 2>/dev/null
+    mv -f "$_cb_tmp" "$_cb_out" || { rm -f "$_cb_tmp" 2>/dev/null; return 1; }
+    return 0
+}
+
 spawn_daemon() {
     log "starting daemon"
     cd "$DIR" || return 1
+    # Go's x509 root pool is empty on Android unless SSL_CERT_FILE points at a
+    # PEM bundle (see prepare_ca_bundle). Best effort: if no system CA store is
+    # readable, leave the environment alone and let the daemon start as before.
+    if prepare_ca_bundle; then
+        export SSL_CERT_FILE="$DIR/ca-bundle.pem"
+    else
+        log "WARNING: no system CA certificates found; TLS verification may fail"
+    fi
     # daed rotates this file itself (lumberjack, behind --logfile): the size is
     # checked on every write, the full file is renamed to a timestamped backup
     # and pruned to MaxBackups, and the log keeps appending across restarts.

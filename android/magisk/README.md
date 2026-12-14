@@ -239,5 +239,6 @@ rm -rf /data/adb/daed
 - 需要 root 权限
 - 当前仅支持 Android arm64 架构
 - eBPF 功能依赖内核版本（建议内核版本 >= 5.10，且开启 BPF 相关选项）
+- CA 证书：Android 上没有 Go 默认查找的 `/etc/ssl/certs`，模块在每次启动 daed 前会把系统 CA（`/system/etc/security/cacerts` 与 Android 14+ 的 conscrypt APEX）合并为 `/data/adb/daed/ca-bundle.pem`，并通过 `SSL_CERT_FILE` 注入。系统 OTA 更新证书后重启 daed 即刷新，无需手动维护
 - 如遇网络异常，可尝试重启设备或检查 daed 配置
 - 与 Linux 版本功能一致，但 Android 环境下部分高级网络配置可能受限
